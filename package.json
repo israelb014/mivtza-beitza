@@ -1,0 +1,82 @@
+{
+  "name": "mivtza-beitza",
+  "version": "1.0.0",
+  "description": "מבצע ביצה - משחק קלע פיזיקלי",
+  "author": "IB Fix",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "main": "electron/main.cjs",
+  "homepage": "https://israelb014.github.io/mivtza-beitza/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/israelb014/mivtza-beitza.git"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "node scripts/art/manifest.mjs && tsc --noEmit && vite build",
+    "preview": "vite preview --port 4361 --strictPort",
+    "test": "vitest run",
+    "test:levels": "node --import tsx scripts/level-check.ts",
+    "icons": "node scripts/icons.mjs",
+    "electron:dev": "electron .",
+    "dist:win": "electron-builder --win --publish never",
+    "dist:linux": "electron-builder --linux --publish never"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^6.2.4",
+    "@capacitor/app": "^6.0.3",
+    "@capacitor/cli": "^6.2.4",
+    "@capacitor/core": "^6.2.4",
+    "@capacitor/preferences": "^6.0.4",
+    "@fontsource/rubik": "^5.3.1",
+    "@types/matter-js": "^0.20.2",
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8",
+    "matter-js": "^0.20.0",
+    "phaser": "^3.90.0",
+    "sharp": "^0.33.5",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^5.4.21",
+    "vite-plugin-pwa": "^0.21.2",
+    "vitest": "^2.1.9",
+    "zzfx": "^1.4.0"
+  },
+  "build": {
+    "appId": "com.ibfix.mivtzabeitza",
+    "productName": "Mivtza Beitza",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "artifactName": "mivtza-beitza-${version}-setup.exe",
+      "shortcutName": "מבצע ביצה",
+      "oneClick": true,
+      "perMachine": false
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Game",
+      "icon": "build/icon.png",
+      "artifactName": "mivtza-beitza-${version}.AppImage",
+      "desktop": {
+        "Name": "Mivtza Beitza"
+      }
+    }
+  }
+}

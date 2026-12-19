@@ -1,0 +1,157 @@
+name: Release
+
+# Every push to main: patch version = run number, build web + Android APK + Windows installer + Linux AppImage,
+# publish a GitHub Release with the files and redeploy GitHub Pages (game + /download page).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      v: ${{ steps.v.outputs.v }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        run: |
+          MM=$(node -p "require('./package.json').version.split('.').slice(0,2).join('.')")
+          echo "v=$MM.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
+  check:
+    name: Tests + web build
+    needs: version
+    runs-on: ubuntu-latest
+    env: { V: "${{ needs.version.outputs.v }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm version "$V" --no-git-tag-version --allow-same-version
+      - run: npm run build
+      - run: npm test
+      - name: Built version is the new one
+        run: grep -q "\"$V\"" dist/assets/main-*.js
+      - uses: actions/upload-artifact@v4
+        with: { name: web, path: dist, if-no-files-found: error, retention-days: 1 }
+
+  android:
+    name: Android APK
+    needs: [version, check]
+    runs-on: ubuntu-latest
+    env: { V: "${{ needs.version.outputs.v }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci
+      - run: npm version "$V" --no-git-tag-version --allow-same-version
+      - run: BUILD_TARGET=native npm run build
+      - run: npx cap sync android
+      - name: Build signed release APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          test -n "$ANDROID_KEYSTORE_BASE64"
+          export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.keystore"
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE_FILE"
+          cd android
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+          rm -f "$ANDROID_KEYSTORE_FILE"
+      - name: Verify signature and collect
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs "$APK" | tee certs.txt
+          grep -q 'CN=IB Fix' certs.txt
+          "$BT/aapt" dump badging "$APK" | grep -E "versionName='$V'"
+          mkdir out && cp "$APK" "out/mivtza-beitza-$V.apk"
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: out/*, if-no-files-found: error, retention-days: 1 }
+
+  linux:
+    name: Linux AppImage
+    needs: [version, check]
+    runs-on: ubuntu-latest
+    env: { V: "${{ needs.version.outputs.v }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm version "$V" --no-git-tag-version --allow-same-version
+      - run: BUILD_TARGET=native npm run build
+      - run: npx electron-builder --linux --publish never
+      - uses: actions/upload-artifact@v4
+        with: { name: linux, path: release/*.AppImage, if-no-files-found: error, retention-days: 1 }
+
+  windows:
+    name: Windows installer
+    needs: [version, check]
+    runs-on: windows-latest
+    env: { V: "${{ needs.version.outputs.v }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm version "$env:V" --no-git-tag-version --allow-same-version
+      - run: npm run build
+        env: { BUILD_TARGET: native }
+      - run: npx electron-builder --win --publish never
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: release/*-setup.exe, if-no-files-found: error, retention-days: 1 }
+
+  release:
+    name: GitHub Release
+    needs: [version, android, linux, windows]
+    runs-on: ubuntu-latest
+    env: { V: "${{ needs.version.outputs.v }}" }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: artifacts, merge-multiple: true }
+      - name: Check every file is there
+        run: |
+          ls -la artifacts
+          for f in "mivtza-beitza-$V-setup.exe" "mivtza-beitza-$V.AppImage" "mivtza-beitza-$V.apk"; do test -s "artifacts/$f"; done
+      - name: Create release
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release create "v$V" artifacts/mivtza-beitza-* \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "מבצע ביצה $V" \
+            --notes "גרסה $V · Android: APK · Windows: setup.exe · Linux: AppImage · דפדפן: https://israelb014.github.io/mivtza-beitza/ · הורדה: https://israelb014.github.io/mivtza-beitza/download/" \
+            --latest
+
+  pages:
+    name: Deploy GitHub Pages
+    needs: [version, release]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: web, path: dist }
+      - name: Push dist to gh-pages
+        run: |
+          cd dist
+          touch .nojekyll
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Web build v${{ needs.version.outputs.v }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" gh-pages

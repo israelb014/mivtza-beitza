@@ -1,0 +1,6 @@
+{
+  "appId": "com.ibfix.mivtzabeitza",
+  "appName": "מבצע ביצה",
+  "webDir": "dist",
+  "android": { "backgroundColor": "#140c06", "allowMixedContent": false }
+}

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">מבצע ביצה</string>
+    <string name="title_activity_main">מבצע ביצה</string>
+    <string name="package_name">com.ibfix.mivtzabeitza</string>
+    <string name="custom_url_scheme">com.ibfix.mivtzabeitza</string>
+</resources>

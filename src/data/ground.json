@@ -1,0 +1,38 @@
+{
+ "meadow": {
+  "ridge": 631,
+  "ground": 669,
+  "top": [
+   101,
+   186,
+   228
+  ],
+  "plateau": 597,
+  "plateauEnd": 400,
+  "moundTop": 571
+ },
+ "desert": {
+  "ridge": 643,
+  "ground": 681,
+  "top": [
+   212,
+   135,
+   111
+  ],
+  "plateau": 609,
+  "plateauEnd": 400,
+  "moundTop": 583
+ },
+ "snow": {
+  "ridge": 636,
+  "ground": 674,
+  "top": [
+   146,
+   200,
+   227
+  ],
+  "plateau": 602,
+  "plateauEnd": 400,
+  "moundTop": 576
+ }
+}
