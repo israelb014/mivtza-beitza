@@ -62,6 +62,6 @@ export const GRAVITY_STEP = 0.001 * STEP_MS * STEP_MS; // velocity gained per st
 export const MAX_PULL = 110;
 export const MAX_SPEED = 18.5;
 export const SLING_X = 330;
-export const POUCH_RISE = 150; // pouch rest point height above the plateau surface
+export const POUCH_RISE = 185; // pouch rest point height above the plateau surface
 
 export const EXPLOSION_R = 175;

@@ -21,6 +21,7 @@ export class GameScene extends Phaser.Scene {
   level!: LevelDef;
   gr!: GroundRec;
   sprites = new Map<number, Phaser.GameObjects.Image>();
+  nests = new Map<number, Phaser.GameObjects.Image>();
   queue: Phaser.GameObjects.Image[] = [];
   loaded: Phaser.GameObjects.Image | null = null;
   sling!: Phaser.GameObjects.Image;
@@ -53,6 +54,7 @@ export class GameScene extends Phaser.Scene {
     this.level = LEVELS[id - 1];
     this.gr = GROUND[this.level.world];
     this.sprites = new Map();
+    this.nests = new Map();
     this.queue = [];
     this.loaded = null;
     this.acc = 0;
@@ -95,11 +97,11 @@ export class GameScene extends Phaser.Scene {
     // slingshot
     const p = this.sim.pouch;
     this.sling = this.add.image(SLING_X, g.plateau + 6, 'slingshot').setOrigin(0.5, 1).setDepth(1);
-    this.sling.setScale(215 / this.sling.height);
+    this.sling.setScale(262 / this.sling.height);
     this.bandBack = this.add.image(0, 0, 'band_strip').setOrigin(0, 0.5).setDepth(2);
     this.bandFront = this.add.image(0, 0, 'band_strip').setOrigin(0, 0.5).setDepth(6);
     this.pouch = this.add.image(p.x, p.y, 'pouch').setDepth(5);
-    this.pouch.setScale(52 / this.pouch.width);
+    this.pouch.setScale(62 / this.pouch.width);
     this.dots = this.add.graphics().setDepth(7);
     this.trail = this.add.graphics().setDepth(3);
 
@@ -108,7 +110,7 @@ export class GameScene extends Phaser.Scene {
     const gap = Math.min(64, (SLING_X - 80) / Math.max(1, n - 1));
     lv.birds.forEach((b, i) => {
       const im = this.add.image(SLING_X - 70 - i * gap, g.plateau + 2, `${b}_normal`).setOrigin(0.5, 1).setDepth(4 - i * 0.01);
-      im.setScale((BIRDS[b].draw * 0.9) / im.width);
+      im.setScale((BIRDS[b].draw * 1.05) / im.width);
       this.queue.push(im);
       this.tweens.add({ targets: im, scaleY: im.scaleY * 1.06, duration: 380, delay: 600 + i * 260, yoyo: true, repeat: -1, repeatDelay: 1800 + i * 300, ease: 'Sine.easeInOut' });
     });
@@ -195,9 +197,12 @@ export class GameScene extends Phaser.Scene {
       im.setFlipX(true);
       im.setDepth(3.5);
     } else if (e.kind === 'egg') {
-      im.setScale(27 / im.width);
-      im.setOrigin(0.5, 0.58);
-      im.setDepth(3.4);
+      im.setScale(30 / im.width);
+      im.setOrigin(0.5, 0.6);
+      im.setDepth(3.42);
+      const nest = this.add.image(im.x, im.y, 'nest').setDepth(3.41);
+      nest.setScale(62 / nest.width);
+      this.nests.set(e.id, nest);
     } else if (e.kind === 'bird') {
       const d = e.b === 'chick' ? CHICK.draw : BIRDS[e.b as BirdType].draw;
       im.setScale(d / im.width);
@@ -211,6 +216,7 @@ export class GameScene extends Phaser.Scene {
       const e = this.sim.ents.get(id);
       if (!e || !e.alive) continue;
       im.setPosition(e.body.position.x, e.body.position.y);
+      if (e.kind === 'egg') this.nests.get(id)?.setPosition(e.body.position.x, e.body.position.y + 4);
       if (e.kind === 'bird' && !e.hit) {
         const v = e.body.velocity;
         im.setRotation(Phaser.Math.Clamp(Math.atan2(v.y, v.x), -0.8, 0.9));
@@ -463,6 +469,9 @@ export class GameScene extends Phaser.Scene {
       case 'egg': {
         const im = this.sprites.get(ev.id);
         this.sprites.delete(ev.id);
+        const nest = this.nests.get(ev.id);
+        this.nests.delete(ev.id);
+        if (nest) this.tweens.add({ targets: nest, alpha: 0, duration: 400, onComplete: () => nest.destroy() });
         sfx('egg');
         if (im) {
           this.tweens.add({ targets: im, y: im.y - 90, scale: im.scale * 1.6, angle: 0, duration: 520, ease: 'Back.easeOut' });
